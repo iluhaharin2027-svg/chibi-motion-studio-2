@@ -1,0 +1,12 @@
+{
+  "name": "Чиби Анимация 2 — Chibi Motion Studio",
+  "short_name": "Чиби Анимация",
+  "description": "Студия для создания чиби-персонажей, планов кадров и промптов.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#100d1b",
+  "theme_color": "#171326",
+  "lang": "ru",
+  "icons": []
+}
