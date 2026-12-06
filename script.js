@@ -27,5 +27,51 @@ $('removeImage').onclick=()=>{$('imageFile').value='';if(imageUrl)URL.revokeObje
 function addBubble(t,who){const b=document.createElement('div');b.className='bubble '+(who||'');b.textContent=t;$('chatlog').append(b);$('chatlog').scrollTop=$('chatlog').scrollHeight}
 $('sendChat').onclick=async()=>{const q=$('chatInput').value.trim();if(!q)return;if(!getKey()){$('chatStatus').textContent='Добавь Gemini API key в Настройках.';return}addBubble(q,'me');$('chatInput').value='';$('sendChat').disabled=true;$('chatStatus').textContent='Gemini думает…';try{const a=await gemini('Ты помощник по чиби-анимации. Отвечай по-русски, дружелюбно. Учитывай описание персонажа: '+($('character').value.trim()||'не указано')+'. Запрос: '+q);addBubble(a,'');$('chatStatus').textContent='Готово.'}catch(e){$('chatStatus').textContent='Ошибка: '+e.message}finally{$('sendChat').disabled=false}};
 $('clearChat').onclick=()=>{$('chatlog').replaceChildren();addBubble('Чат очищен. Чем займёмся?','')};
+
+// Покадровый предпросмотр: загруженный референс или нарисованный чиби-макет.
+const canvas=$('animationCanvas'),ctx=canvas.getContext('2d');
+let currentFrame=0,playing=false,playTimer=null,animationImage=null;
+function frameTotal(){return Math.max(1,Number($('frameCount').value)||6)}
+function frameDelay(){return 1000/(Number($('fps').value)||12)}
+function drawCharacter(){
+ const w=canvas.width,h=canvas.height,n=frameTotal(),phase=currentFrame/n*Math.PI*2;
+ ctx.clearRect(0,0,w,h);
+ const bg=ctx.createLinearGradient(0,0,w,h);bg.addColorStop(0,'#302344');bg.addColorStop(1,'#171326');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
+ ctx.fillStyle='rgba(255,255,255,.07)';for(let x=35;x<w;x+=45)for(let y=30;y<h;y+=45){ctx.beginPath();ctx.arc(x,y,1.5,0,Math.PI*2);ctx.fill()}
+ const bob=Math.sin(phase)*13, sway=Math.sin(phase)*.13;
+ ctx.save();ctx.translate(w/2,240+bob);ctx.rotate(sway);
+ if(animationImage){
+  const maxW=250,maxH=310,scale=Math.min(maxW/animationImage.width,maxH/animationImage.height);
+  const iw=animationImage.width*scale,ih=animationImage.height*scale;
+  ctx.drawImage(animationImage,-iw/2,-ih/2,iw,ih);
+ }else{
+  // Симпатичный демонстрационный чиби-персонаж
+  ctx.fillStyle='#ff75b9';ctx.beginPath();ctx.ellipse(0,76,54,66,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#a78bfa';ctx.beginPath();ctx.ellipse(-30,122,22,34,-.2,0,Math.PI*2);ctx.ellipse(30,122,22,34,.2,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#f7c6d9';ctx.beginPath();ctx.ellipse(0,-18,73,83,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#6b426f';ctx.beginPath();ctx.arc(0,-37,76,Math.PI,Math.PI*2);ctx.lineTo(66,-2);ctx.quadraticCurveTo(45,-18,40,-54);ctx.quadraticCurveTo(0,-80,-42,-48);ctx.lineTo(-65,5);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#392344';ctx.beginPath();ctx.ellipse(-26,-12,8,13,0,0,Math.PI*2);ctx.ellipse(26,-12,8,13,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(-28,-17,3,0,Math.PI*2);ctx.arc(24,-17,3,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#b85d83';ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,13,12,.15,Math.PI-.15);ctx.stroke();
+  ctx.fillStyle='#ff75b9';ctx.beginPath();ctx.arc(-48,-82,17,0,Math.PI*2);ctx.arc(-26,-90,17,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#ffe2f0';ctx.beginPath();ctx.arc(-37,-85,7,0,Math.PI*2);ctx.fill();
+ }
+ ctx.restore();
+ ctx.fillStyle='#f7f2ff';ctx.font='bold 18px system-ui';ctx.textAlign='center';ctx.fillText('Чиби · кадр '+(currentFrame+1),w/2,385);
+}
+function showFrame(i){currentFrame=(i+frameTotal())%frameTotal();$('frameSlider').max=frameTotal();$('frameSlider').value=currentFrame+1;$('frameReadout').textContent='Кадр '+(currentFrame+1)+' / '+frameTotal();$('timeReadout').textContent=$('fps').value+' FPS';drawCharacter()}
+function stopAnimation(){playing=false;if(playTimer)clearInterval(playTimer);playTimer=null;$('playAnimation').textContent='▶ Воспроизвести'}
+function startAnimation(){if(playing){stopAnimation();return}playing=true;$('playAnimation').textContent='⏸ Пауза';playTimer=setInterval(()=>showFrame(currentFrame+1),frameDelay())}
+$('playAnimation').onclick=startAnimation;
+$('prevFrame').onclick=()=>{stopAnimation();showFrame(currentFrame-1)};
+$('nextFrame').onclick=()=>{stopAnimation();showFrame(currentFrame+1)};
+$('frameSlider').oninput=e=>{stopAnimation();showFrame(Number(e.target.value)-1)};
+$('fps').onchange=()=>{showFrame(currentFrame);if(playing){stopAnimation();startAnimation()}};
+$('frameCount').onchange=()=>{stopAnimation();showFrame(0)};
+const oldImageHandler=$('imageFile').onchange;
+$('imageFile').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{animationImage=im;drawCharacter();$('playerStatus').textContent='Загруженный персонаж показан в предпросмотре.'};im.src=URL.createObjectURL(f)});
+$('removeImage').addEventListener('click',()=>{animationImage=null;drawCharacter();$('playerStatus').textContent='Показан демонстрационный чиби-персонаж.'});
+showFrame(0);
+
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js').catch(e=>console.warn('SW:',e)));
 updateStatus();
